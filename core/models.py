@@ -1,0 +1,63 @@
+from django.db import models
+from django.contrib.auth.models import User
+from django.core.validators import MinValueValidator, MaxValueValidator, ValidationError
+from django.db.models.functions import Lower
+
+def validate_restaurant_name(value):
+    if not value.startswith('The '):
+        raise ValidationError("Restaurant name must start with 'The '")
+    
+
+class Restaurant(models.Model):
+    class TypeChoices(models.TextChoices):
+        INDIAN = 'IN', 'Indian'
+        CHINESE = 'CH', 'Chinese'
+        ITALIAN = 'IT', 'Italian'
+        MEXICAN = 'MX', 'Mexican'
+        AMERICAN = 'AM', 'American'
+        JAPANESE = 'JP', 'Japanese'
+        KOREAN = 'KR', 'Korean'
+        FASTFOOD = 'FF', 'Fast Food'
+        OTHER = 'OT', 'Other'
+
+    name = models.CharField(max_length=100, validators=[validate_restaurant_name])
+    website = models.URLField(default="")
+    date_opened = models.DateField()
+    latitude = models.FloatField(validators=[MinValueValidator(-90), MaxValueValidator(90)])
+    longitude = models.FloatField(validators=[MinValueValidator(-180), MaxValueValidator(180)])
+    restaurant_type = models.CharField(max_length=2, choices=TypeChoices.choices)
+
+    class Meta:
+        ordering = [Lower('name')]
+
+    def __str__(self):
+        return self.name
+    
+    def save(self, *args, **kwargs):
+        print(self._state.adding)
+        super().save(*args, **kwargs)
+
+
+class Staff(models.Model):
+    name = models.CharField(max_length=128)
+    restaurant = models.ManyToManyField(Restaurant, related_name="staff")
+
+    def __str__(self):
+        return self.name
+
+
+class Rating(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE, related_name="ratings")
+    rating = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+
+    def __str__(self):
+        return f"Rating: {self.rating}"
+    
+class Sale(models.Model):
+    restaurant = models.ForeignKey(Restaurant, on_delete=models.SET_NULL, null=True, related_name="sales")
+    income = models.DecimalField(max_digits=8, decimal_places=2)
+    sale_date = models.DateTimeField()
+
+    def __str__(self):
+        return f"Sale: {self.income}"
